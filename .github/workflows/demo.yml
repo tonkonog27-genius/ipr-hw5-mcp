@@ -1,0 +1,35 @@
+name: MCP demonstration
+on:
+  push:
+    branches: [main]
+    paths: ['starter/**', 'demo.py', '.github/workflows/demo.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - run: pip install -r starter/requirements.txt
+      - name: Start local model
+        continue-on-error: true
+        run: |
+          docker run -d --name model -p 127.0.0.1:11434:11434 ollama/ollama
+          curl -fsS --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:11434/
+          docker exec model ollama pull qwen3:4b > /dev/null 2>&1
+      - run: python demo.py
+      - name: Save verified results
+        if: always()
+        run: |
+          if [ -f report.md ]; then
+            cat report.md >> "$GITHUB_STEP_SUMMARY"
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add report.md
+            git diff --cached --quiet || (git commit -m "Save MCP session and test results" && git push)
+          fi
