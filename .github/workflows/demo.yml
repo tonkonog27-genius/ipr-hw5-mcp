@@ -20,8 +20,9 @@ jobs:
         continue-on-error: true
         run: |
           docker run -d --name model -p 127.0.0.1:11434:11434 ollama/ollama
-          curl -fsS --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:11434/
-          docker exec model ollama pull qwen3:4b > /dev/null 2>&1
+          curl -fsS --retry 30 --retry-all-errors --retry-delay 1 http://127.0.0.1:11434/api/tags
+          docker exec model ollama pull qwen3:4b > pull.log 2>&1 || { tail -c 500 pull.log; exit 1; }
+          docker exec model ollama list
       - run: python demo.py
       - name: Save verified results
         if: always()
